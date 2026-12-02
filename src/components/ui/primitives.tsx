@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 /** The page title band used by every module page: warm light falling in from the top right, a horizon line below. */
 export function PageHeader({ id, eyebrow, title, children, aside }: { id?: string; eyebrow: string; title: string; children?: ReactNode; aside?: ReactNode }) {
@@ -51,6 +51,44 @@ export function Readout({ label, value, unit, tone = 'text-text' }: { label: str
         {value}
         {unit && <span className="ml-1 text-xs text-text-2">{unit}</span>}
       </div>
+    </div>
+  )
+}
+
+/** ENERGEX-style slider: label and value on one line, a thin track filled up to the thumb. */
+export function Slider({ label, value, min, max, step, unit, onChange, format, disabled = false, testId }: {
+  label: string; value: number; min: number; max: number; step: number; unit?: string
+  onChange: (v: number) => void; format?: (v: number) => string; disabled?: boolean; testId?: string
+}) {
+  const id = useId()
+  const pct = ((value - min) / (max - min)) * 100
+  return (
+    <div className={disabled ? 'opacity-45' : ''}>
+      <div className="flex items-baseline justify-between">
+        <label htmlFor={id} className="label">{label}</label>
+        <span className="num text-sm text-brown" data-testid={testId}>
+          {format ? format(value) : value}
+          {unit && <span className="text-xs text-text-2"> {unit}</span>}
+        </span>
+      </div>
+      <input id={id} type="range" className="story-range mt-1" min={min} max={max} step={step} value={value} disabled={disabled}
+        style={{ ['--fill' as string]: `${pct}%` }} onChange={(e) => onChange(parseFloat(e.target.value))} />
+    </div>
+  )
+}
+
+/** Segmented control (single choice), ENERGEX style. */
+export function Segmented<T extends string | number>({ options, value, onChange, label }: {
+  options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap border border-line">
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
+          className={`px-3 py-1.5 text-[0.68rem] tracking-[0.14em] uppercase transition-colors ${o.value === value ? 'bg-red text-paper' : 'text-text-2 hover:bg-brown/5 hover:text-text'}`}>
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }

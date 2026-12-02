@@ -27,7 +27,7 @@ export function Hero() {
   return (
     <section id="overview" aria-labelledby="overview-title">
       <PageHeader id="overview" eyebrow="Overview" title="Network Latency Predictor">
-        Recovering missing network measurements through numerical interpolation. Ping monitors record round-trip times every second, but some records never arrive; this project rebuilds them with Lagrange, Newton and natural cubic spline interpolation and measures how accurate the estimates really are.
+        Recovering missing network measurements through numerical interpolation. Ping monitors record round-trip times every second, but some records never arrive; this project rebuilds them with Lagrange and Newton divided-difference interpolation and measures how accurate the estimates really are.
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="dataset-metrics">

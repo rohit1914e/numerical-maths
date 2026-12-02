@@ -2,7 +2,7 @@ import { lagrangeBasisFunction, lagrangePolynomial } from '../../algorithms/lagr
 import { newtonPartialPolynomial } from '../../algorithms/newton/newton'
 import { niceTicks } from '../../components/graphs/scale'
 import { reconstruct } from '../../reconstruction/reconstruct'
-import type { LagrangeResult, NewtonResult, Point, SplineResult } from '../../types/interpolation'
+import type { LagrangeResult, NewtonResult, Point } from '../../types/interpolation'
 import type { DatasetBundle } from '../../types/measurement'
 
 function sample(f: (x: number) => number, lo: number, hi: number, count = 120): Point[] {
@@ -15,21 +15,20 @@ function sample(f: (x: number) => number, lo: number, hi: number, count = 120): 
 /** Missing records that every method can estimate (measured neighbours on both sides). */
 export function interpolableGaps(bundle: DatasetBundle, nodeCount: number): number[] {
   return bundle.missingIndices.filter((i) =>
-    (['lagrange', 'newton', 'spline'] as const).every((method) => reconstruct(bundle.observed, [i], { method, nodeCount })[0].ok),
+    (['lagrange', 'newton'] as const).every((method) => reconstruct(bundle.observed, [i], { method, nodeCount })[0].ok),
   )
 }
 
 /**
  * Everything the methods panels draw for one missing record, computed by the real
- * algorithms: the three results, the curves, the Lagrange basis, the Newton partial
- * polynomials and the spline segments inside a zoomed window around the gap.
+ * algorithms: the two results, the curves, the Lagrange basis, the Newton partial
+ * polynomials inside a zoomed window around the gap.
  */
 export function buildMethodsModel(bundle: DatasetBundle, nodeCount: number, target: number) {
-  const [lag, newt, spl] = (['lagrange', 'newton', 'spline'] as const).map((method) => reconstruct(bundle.observed, [target], { method, nodeCount })[0])
-  if (!lag.ok || !newt.ok || !spl.ok) return null
+  const [lag, newt] = (['lagrange', 'newton'] as const).map((method) => reconstruct(bundle.observed, [target], { method, nodeCount })[0])
+  if (!lag.ok || !newt.ok) return null
   const lagrange = lag.detail as LagrangeResult
   const newton = newt.detail as NewtonResult
-  const spline = spl.detail as SplineResult
   const nodes = lagrange.nodes
   const x0 = nodes[0].x
   const x1 = nodes[nodes.length - 1].x
@@ -42,15 +41,10 @@ export function buildMethodsModel(bundle: DatasetBundle, nodeCount: number, targ
   const polyCurve = sample(lagrangePolynomial(nodes), x0, x1)
   const basis = nodes.map((_, i) => sample(lagrangeBasisFunction(nodes, i), x0, x1))
   const partials = nodes.map((_, k) => sample(newtonPartialPolynomial(nodes, k), x0, x1))
-  const segments = spline.spline.segments
-    .map((s, i) => ({ s, i }))
-    .filter(({ s }) => s.x0 >= lo - 1e-9 && s.x1 <= hi + 1e-9)
-    .map(({ i, s }) => ({ i, points: sample(spline.spline.evaluate, s.x0, s.x1, 30) }))
 
   const values = [
     ...inView.flatMap((m) => (m.observedPingMs === null ? [] : [m.observedPingMs])),
     ...polyCurve.map((p) => p.y),
-    ...segments.flatMap((s) => s.points.map((p) => p.y)),
     ...partials.flatMap((c) => c.map((p) => p.y)),
   ]
   const vlo = Math.min(...values)
@@ -61,7 +55,7 @@ export function buildMethodsModel(bundle: DatasetBundle, nodeCount: number, targ
   const basisValues = basis.flatMap((c) => c.map((p) => p.y))
   const basisDomain: [number, number] = [Math.min(-0.2, ...basisValues) - 0.1, Math.max(1, ...basisValues) + 0.1]
 
-  return { target, time: ms[target].timestamp, lagrange, newton, spline, nodes, lo, hi, inView, polyCurve, basis, partials, segments, yDomain, yTicks, basisDomain }
+  return { target, time: ms[target].timestamp, lagrange, newton, nodes, lo, hi, inView, polyCurve, basis, partials, yDomain, yTicks, basisDomain }
 }
 
 export type MethodsModel = NonNullable<ReturnType<typeof buildMethodsModel>>

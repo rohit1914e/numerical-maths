@@ -88,7 +88,7 @@ describe('ground-truth isolation', () => {
       ...bundle,
       groundTruth: { kind: 'ground-truth', values: new Map([...bundle.groundTruth.values].map(([k]) => [k, -999])) },
     }
-    for (const method of ['lagrange', 'newton', 'spline'] as const) {
+    for (const method of ['lagrange', 'newton'] as const) {
       const a = reconstruct(bundle.observed, bundle.missingIndices, { method, nodeCount: 4 })
       const b = reconstruct(tampered.observed, tampered.missingIndices, { method, nodeCount: 4 })
       expect(a.map((o) => (o.ok ? o.value : o.reason))).toEqual(b.map((o) => (o.ok ? o.value : o.reason)))
@@ -108,7 +108,7 @@ describe('reconstruction pipeline', () => {
   const bundle = createSyntheticBundle()
 
   it('reconstructs every interior gap with each method', () => {
-    for (const method of ['lagrange', 'newton', 'spline'] as const) {
+    for (const method of ['lagrange', 'newton'] as const) {
       const outcomes = reconstruct(bundle.observed, bundle.missingIndices, { method, nodeCount: 4 })
       expect(outcomes.every((o) => o.ok)).toBe(true)
     }
@@ -129,7 +129,7 @@ describe('reconstruction pipeline', () => {
     const csv = parseLatencyCsv('timestamp,ping_ms\n0,\n1,20\n2,22\n3,\n4,25\n5,27\n')
     if (!csv.ok) throw new Error('expected valid csv')
     const csvBundle = createCsvBundle('edge.csv', csv.rows)
-    const [first, inner] = reconstruct(csvBundle.observed, [0, 3], { method: 'spline', nodeCount: 4 })
+    const [first, inner] = reconstruct(csvBundle.observed, [0, 3], { method: 'newton', nodeCount: 4 })
     expect(first.ok).toBe(false)
     expect(inner.ok).toBe(true)
     const [observedRow] = reconstruct(csvBundle.observed, [1], { method: 'lagrange', nodeCount: 4 })
@@ -137,7 +137,7 @@ describe('reconstruction pipeline', () => {
   })
 
   it('merges reconstructed values with status "reconstructed" and samples a curve within the node span', () => {
-    const outcomes = reconstruct(bundle.observed, bundle.missingIndices, { method: 'spline', nodeCount: 4 })
+    const outcomes = reconstruct(bundle.observed, bundle.missingIndices, { method: 'lagrange', nodeCount: 4 })
     const merged = mergeReconstructions(bundle.observed, new Map(outcomes.map((o) => [o.index, o])))
     expect(merged.filter((m) => m.status === 'reconstructed')).toHaveLength(bundle.missingIndices.length)
     const curve = sampleCurve(outcomes[0])

@@ -34,7 +34,6 @@ export const COLORS = {
 export const METHOD_COLORS = {
   lagrange: '#D97745',
   newton: '#E6B76A',
-  spline: '#97A182',
 } as const
 
 /** Distinct but quiet line colours for the Lagrange basis polynomials (warm family, readable on charcoal). */

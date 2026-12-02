@@ -7,7 +7,7 @@ const WORD = 'LATENCY'
 
 /**
  * Opening scene. The globe is drawn by the landing's fixed GlobeStage behind this section: the title rises in
- * once, and scrolling pushes the camera in on the network while the title lifts away.
+ * once; scrolling pushes the camera in on the network, then dives through the clouds to Chennai.
  */
 export default function Hero() {
   const ref = useRef<HTMLElement>(null)
@@ -21,7 +21,7 @@ export default function Hero() {
     onUpdate: (p) => {
       const h = head.current
       if (h) {
-        h.style.opacity = String(1 - Math.min(1, p * 2.2))
+        h.style.opacity = String(1 - Math.min(1, p * 3))
         h.style.transform = `translateY(${p * -160}px)`
       }
     },
@@ -37,7 +37,7 @@ export default function Hero() {
   }, [reduced])
 
   return (
-    <section ref={ref} id="chapter-1" data-chapter={1} aria-label="Introduction" className="relative h-[220vh]">
+    <section ref={ref} id="chapter-1" data-chapter={1} aria-label="Introduction" className="relative h-[340vh]">
       <div className="sticky top-0 h-screen overflow-hidden">
         <div ref={head} className="absolute inset-x-0 bottom-[12vh] px-5 sm:px-9">
           <div className="mx-auto max-w-7xl">
@@ -60,7 +60,7 @@ export default function Hero() {
               Recovering missing network measurements through numerical interpolation.
             </p>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-text-2" data-hero-fade>
-              Ping monitors record a round-trip time every second, but some replies never arrive. Lagrange, Newton and natural cubic splines rebuild what was lost, and the site measures how accurate they really are.
+              Ping monitors record a round-trip time every second, but some replies never arrive. Lagrange and Newton interpolation rebuild what was lost, and the site measures how accurate they really are.
             </p>
             <div className="mt-9 flex items-center gap-3 text-text-2" data-hero-fade>
               <ChevronDown size={16} className="text-red" />

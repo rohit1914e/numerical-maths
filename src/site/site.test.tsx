@@ -134,7 +134,7 @@ describe('methods, reconstruction and evaluation use the real algorithms', () =>
     renderAt('/methods')
     const s = section('methods')
     const focus = chooseFocusGap(bundle)!
-    const value = (method: 'lagrange' | 'newton' | 'spline', i = focus) => {
+    const value = (method: 'lagrange' | 'newton', i = focus) => {
       const [o] = reconstruct(bundle.observed, [i], { method, nodeCount: 4 })
       if (!o.ok) throw new Error('expected an estimate')
       return o.value
@@ -144,19 +144,18 @@ describe('methods, reconstruction and evaluation use the real algorithms', () =>
     await user.click(within(s).getByRole('tab', { name: 'Newton divided differences' }))
     expect(within(s).getByTestId('divided-differences')).toBeInTheDocument()
     expect(within(s).getByTestId('method-estimate')).toHaveTextContent(`${fmt(value('newton'), 2)} ms`)
-    await user.click(within(s).getByRole('tab', { name: 'Natural cubic spline' }))
-    expect(within(s).getByTestId('method-estimate')).toHaveTextContent(`${fmt(value('spline'), 2)} ms`)
-    const other = bundle.missingIndices.find((i) => i !== focus && reconstruct(bundle.observed, [i], { method: 'spline', nodeCount: 4 })[0].ok)!
+    expect(within(s).queryByRole('tab', { name: /spline/i })).toBeNull()
+    const other = bundle.missingIndices.find((i) => i !== focus && reconstruct(bundle.observed, [i], { method: 'newton', nodeCount: 4 })[0].ok)!
     await user.selectOptions(within(s).getByLabelText('Missing point'), String(other))
     expect(within(s).getByTestId('method-estimate')).toHaveTextContent(`t = ${fmtSeconds(bundle.observed.measurements[other].timestamp)} s`)
-    expect(within(s).getByTestId('method-estimate')).toHaveTextContent(`${fmt(value('spline', other), 2)} ms`)
+    expect(within(s).getByTestId('method-estimate')).toHaveTextContent(`${fmt(value('newton', other), 2)} ms`)
   })
 
   it('reconstructs every gap and compares original with reconstructed', async () => {
     const user = userEvent.setup()
     renderAt('/reconstruction')
     const s = section('reconstruction')
-    const outcomes = reconstruct(bundle.observed, bundle.missingIndices, { method: 'spline', nodeCount: 4 })
+    const outcomes = reconstruct(bundle.observed, bundle.missingIndices, { method: 'lagrange', nodeCount: 4 })
     expect(within(s).getByTestId('reconstruction-status')).toHaveTextContent(`${outcomes.length} of ${outcomes.length} gaps estimated`)
     for (const o of outcomes) {
       if (!o.ok) continue
@@ -165,9 +164,9 @@ describe('methods, reconstruction and evaluation use the real algorithms', () =>
     }
     await user.click(within(s).getByRole('button', { name: 'Original' }))
     expect(within(s).queryByTestId(`reconstructed-${outcomes[0].index}`)).toBeNull()
-    await user.click(within(s).getByRole('button', { name: 'Lagrange' }))
+    await user.click(within(s).getByRole('button', { name: 'Newton' }))
     await user.click(within(s).getByRole('button', { name: 'Reconstructed' }))
-    const lag = reconstruct(bundle.observed, bundle.missingIndices, { method: 'lagrange', nodeCount: 4 })
+    const lag = reconstruct(bundle.observed, bundle.missingIndices, { method: 'newton', nodeCount: 4 })
     expect(within(s).getByTestId('estimates-table')).toHaveTextContent(`${fmt((lag[0] as { value: number }).value, 2)} ms`)
   })
 

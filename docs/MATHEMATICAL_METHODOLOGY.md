@@ -42,28 +42,6 @@ $$ P(x) = a_0 + a_1(x-x_0) + a_2(x-x_0)(x-x_1) + \dots + a_n\prod_{j<n}(x-x_j),\
 Nested (Horner-type) evaluation: $b_n=a_n$, $b_k = a_k + (x-x_k)\,b_{k+1}$, $P(x)=b_0$.
 Building the table costs $O(n^2)$; each evaluation $O(n)$; adding a node adds one coefficient.
 
-### 2.3 Natural cubic spline
-
-On each interval $[x_i,x_{i+1}]$, with $h_i = x_{i+1}-x_i$ and $t=x-x_i$,
-
-$$ S_i(x) = a_i + b_i t + c_i t^2 + d_i t^3. $$
-
-Requirements: $S$ interpolates every node; $S$, $S'$, $S''$ are continuous at interior knots;
-natural boundary $S''(x_0)=S''(x_n)=0$. With $M_i = S''(x_i)$, continuity of $S'$ gives for
-$i=1,\dots,n-1$
-
-$$ h_{i-1}M_{i-1} + 2(h_{i-1}+h_i)M_i + h_iM_{i+1} = 6\left(\frac{y_{i+1}-y_i}{h_i} - \frac{y_i-y_{i-1}}{h_{i-1}}\right), $$
-
-with $M_0=M_n=0$. The matrix is tridiagonal and strictly diagonally dominant
-($2(h_{i-1}+h_i) > h_{i-1}+h_i$), hence non-singular, and the Thomas algorithm solves it in
-$O(n)$ without pivoting. Then
-
-$$ a_i=y_i,\quad b_i = \frac{y_{i+1}-y_i}{h_i} - \frac{h_i(2M_i+M_{i+1})}{6},\quad c_i=\frac{M_i}{2},\quad d_i=\frac{M_{i+1}-M_i}{6h_i}. $$
-
-Uneven spacing is handled naturally through the $h_i$. Among all $C^2$ interpolants the natural
-spline minimises $\int (S'')^2$, i.e. it is the "smoothest" curve through the data — which is why
-it does not oscillate like a high-degree polynomial.
-
 ## 3. Worked example (hand-checked, and reproduced by a unit test)
 
 Known: $(1,24), (2,28), (3,31), (5,42), (7,48)$; target $t^\*=4$.
@@ -93,13 +71,6 @@ $P(4) = -5.6 + 23.25 + 21 - 2.4 = 36.25$ ms.
 Nested at $x=4$: $b_3=-0.2917$; $b_2 = 0.8333 + (4-5)b_3 = 1.125$;
 $b_1 = 3 + (4-3)b_2 = 4.125$; $b_0 = 28 + (4-2)b_1 = 36.25$ ms — identical to Lagrange.
 
-**Natural cubic spline** (all five knots): $h = 1,1,2,2$;
-
-$$ \begin{bmatrix}4&1&0\\1&6&2\\0&2&8\end{bmatrix}\begin{bmatrix}M_1\\M_2\\M_3\end{bmatrix} = \begin{bmatrix}-6\\15\\-15\end{bmatrix} \Rightarrow M = (0,\,-2.4643,\,3.8571,\,-2.8393,\,0). $$
-
-$t^\*=4\in[3,5]$, $t=1$: $a=31$, $b=3.875$, $c=1.9286$, $d=-0.5580$, so
-$S(4) = 31 + 3.875 + 1.9286 - 0.5580 = 36.2455$ ms.
-
 ## 4. Accuracy evaluation
 
 Genuinely missing values cannot be checked. We therefore use **artificial masking**: start from
@@ -119,7 +90,6 @@ On the default dataset (seed 2026, 48 samples, 9 hidden, 4-node window) the app 
 | --- | --- | --- | --- |
 | Lagrange | 0.747 | 0.956 | 1.807 |
 | Newton | 0.747 | 0.956 | 1.807 |
-| Natural cubic spline | 0.767 | 0.962 | 1.840 |
 
 These numbers change with the dataset; they validate the methods on these data only.
 

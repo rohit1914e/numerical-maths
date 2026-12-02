@@ -7,7 +7,7 @@ Each returns its intermediate values so the presentation can show them.
 
 | Check | Error code | When |
 | --- | --- | --- |
-| Too few nodes | `INSUFFICIENT_NODES` | fewer than 2 (polynomials, spline) |
+| Too few nodes | `INSUFFICIENT_NODES` | fewer than 2 |
 | Non-finite x or y | `NON_FINITE` | NaN / ±Infinity in nodes or query |
 | Duplicate x | `DUPLICATE_NODES` | two nodes closer than the node tolerance |
 | Extrapolation | `EXTRAPOLATION` | query outside [x_min, x_max] beyond the domain tolerance |
@@ -25,8 +25,8 @@ Each returns its intermediate values so the presentation can show them.
 | `MAX_POLYNOMIAL_NODES` | 10 | degree ≤ 9 |
 | `RMSE_TIE_TOLERANCE` | 1e-9 | relative RMSE difference treated as a tie in rankings |
 
-The duplicate test guarantees that every Lagrange denominator $(x_i-x_j)$, every divided-difference
-denominator $(x_{i+k}-x_i)$ and every spline width $h_i$ is non-zero — there is no division by zero.
+The duplicate test guarantees that every Lagrange denominator $(x_i-x_j)$, and every divided-difference
+denominator $(x_{i+k}-x_i)$ is non-zero — there is no division by zero.
 
 ## Node selection — `nodeSelection.ts`
 
@@ -51,20 +51,6 @@ Complexity $O(n^2)$ per query. `lagrangePolynomial(nodes)` returns a closure for
 `newtonInterpolate(nodes, x)` → `{ value, table, coefficients, nested[] }`; `nested` lists each
 Horner step $b_k = a_k + (x-x_k)b_{k+1}$. `newtonPolynomial` returns a plotting closure.
 
-## Natural cubic spline — `cubicSpline/naturalCubicSpline.ts`
-
-`buildNaturalCubicSpline(nodes)`:
-1. Validate and sort; compute $h_i$.
-2. Assemble the $(n-1)\times(n-1)$ tridiagonal system (`lower`, `diagonal`, `upper`, `rhs`).
-3. Solve with the Thomas algorithm (forward sweep, back substitution), $O(n)$.
-4. Pad with $M_0 = M_n = 0$; compute $a_i, b_i, c_i, d_i$ per segment.
-5. Return `evaluate(x)`, `derivative(x, 1|2)` and `segmentIndexFor(x)` (binary search; the last
-   node belongs to the last segment).
-
-With two nodes the system is empty and the spline is the straight line through them.
-`splineInterpolate(nodes, x, prebuilt?)` reports the segment, local $t$, and the four terms.
-In reconstruction the spline is built once over all observed points and reused for every gap.
-
 ## Reconstruction pipeline — `src/reconstruction/reconstruct.ts`
 
 ```
@@ -72,7 +58,7 @@ reconstruct(observed: ObservedDataset, indices, { method, nodeCount }) → Recon
 ```
 
 * Known points = rows with `status === 'observed'` only (never reconstructed values).
-* Spline: one global spline over all known points. Polynomials: a local window of `nodeCount`
+* Lagrange and Newton: a local window of `nodeCount`
   nodes (default 4, cubic), clamped to [2, 10].
 * Interpolation errors become `{ ok: false, reason }` outcomes (shown to the user), never
   silent drops. Unexpected errors are re-thrown.
@@ -95,4 +81,3 @@ via the same pipeline, then compares with truth. `rankByRmse` orders methods wit
   would be preferred for large n but is not needed under the cap.
 * Timestamps from CSV files are shifted to start at 0, which avoids catastrophic cancellation
   in $(x - x_j)$ for epoch-second timestamps (~1.7 × 10⁹).
-* The spline system's diagonal dominance makes the Thomas algorithm stable without pivoting.

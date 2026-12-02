@@ -1,9 +1,8 @@
 import { lagrangeInterpolate, lagrangePolynomial } from '../algorithms/lagrange/lagrange'
 import { newtonInterpolate, newtonPolynomial } from '../algorithms/newton/newton'
-import { buildNaturalCubicSpline, splineInterpolate } from '../algorithms/cubicSpline/naturalCubicSpline'
 import { selectNodesAround } from '../algorithms/nodeSelection'
 import { InterpolationError, MAX_POLYNOMIAL_NODES } from '../algorithms/shared/validation'
-import type { NaturalCubicSpline, Point } from '../types/interpolation'
+import type { Point } from '../types/interpolation'
 import type { Measurement, ObservedDataset, ReconstructionOptions, ReconstructionOutcome } from '../types/measurement'
 
 export const DEFAULT_NODE_COUNT = 4
@@ -29,16 +28,6 @@ export function reconstruct(
   options: ReconstructionOptions,
 ): ReconstructionOutcome[] {
   const known = knownPoints(observed)
-  let spline: NaturalCubicSpline | null = null
-  let splineError: string | null = null
-  if (options.method === 'spline') {
-    try {
-      spline = buildNaturalCubicSpline(known)
-    } catch (error) {
-      splineError = messageOf(error)
-    }
-  }
-
   return indices.map((index) => {
     const measurement = observed.measurements[index]
     if (!measurement) throw new RangeError(`No measurement at index ${index}.`)
@@ -48,11 +37,6 @@ export function reconstruct(
     }
     const x = measurement.timestamp
     try {
-      if (options.method === 'spline') {
-        if (!spline) return { ...base, ok: false, reason: splineError ?? 'Spline could not be built.' }
-        const detail = splineInterpolate(known, x, spline)
-        return { ...base, ok: true, value: detail.value, nodes: spline.nodes, detail }
-      }
       const nodes = selectNodesAround(known, x, clampNodeCount(options.nodeCount))
       const detail = options.method === 'lagrange' ? lagrangeInterpolate(nodes, x) : newtonInterpolate(nodes, x)
       return { ...base, ok: true, value: detail.value, nodes: detail.nodes, detail }
@@ -71,12 +55,7 @@ export function clampNodeCount(count: number): number {
 export function sampleCurve(outcome: ReconstructionOutcome, samples = 160): Point[] {
   if (!outcome.ok) return []
   const detail = outcome.detail
-  const f =
-    detail.method === 'spline'
-      ? detail.spline.evaluate
-      : detail.method === 'lagrange'
-        ? lagrangePolynomial(detail.nodes)
-        : newtonPolynomial(detail.nodes)
+  const f = detail.method === 'lagrange' ? lagrangePolynomial(detail.nodes) : newtonPolynomial(detail.nodes)
   const lo = detail.nodes[0].x
   const hi = detail.nodes[detail.nodes.length - 1].x
   return Array.from({ length: samples + 1 }, (_, k) => {
@@ -95,8 +74,4 @@ export function mergeReconstructions(
     if (m.status !== 'missing' || !outcome?.ok) return m
     return { ...m, reconstructedPingMs: outcome.value, status: 'reconstructed' }
   })
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

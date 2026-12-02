@@ -5,7 +5,7 @@ import type { Point } from '../../types/interpolation'
  *
  * Two x-coordinates are treated as the same node when they differ by less than
  * `NODE_ABSOLUTE + NODE_RELATIVE · max(|a|, |b|)`. Such a pair would make a Lagrange
- * denominator (x_i − x_j) or a spline interval h_i effectively zero.
+ * denominator (x_i − x_j) effectively zero.
  *
  * A query point may sit outside the node range by at most `DOMAIN` (scaled the same way)
  * before it counts as extrapolation; this absorbs floating-point noise at the end nodes.
@@ -90,7 +90,7 @@ export function assertPolynomialSize(nodes: readonly Point[]): void {
     throw new InterpolationError(
       'DEGREE_TOO_HIGH',
       `A polynomial through ${nodes.length} nodes (degree ${nodes.length - 1}) is numerically unstable. ` +
-        `Use at most ${MAX_POLYNOMIAL_NODES} nodes or the cubic spline.`,
+        `Use at most ${MAX_POLYNOMIAL_NODES} nodes.`,
     )
   }
 }

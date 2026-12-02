@@ -19,7 +19,7 @@ and presenter notes. Chapters are lazy-loaded; only the active chapter is mounte
 GSAP context is reverted on exit.
 
 ## Phase 4 — Numerical core (test first)
-`src/algorithms/`: shared validation + tolerances, Lagrange, Newton, natural cubic spline,
+`src/algorithms/`: shared validation + tolerances, Lagrange, Newton,
 node selection. Unit tests written before the UI uses them.
 
 ## Phase 5 — Data and evaluation
@@ -43,7 +43,6 @@ Remaining docs, test report with real counts, user guide, viva questions.
 | --- | --- |
 | Custom SVG for every visual | Plots need gap markers, scroll-scrubbed drawing and exact control under canvas scaling |
 | Local node window for Lagrange/Newton (default 4 nodes, cap 10) | A global polynomial through 40+ points oscillates (Runge); both methods receive the identical window |
-| Spline uses all observed points | Piecewise cubic stays stable at any size |
 | Endpoints are never masked | Interpolation is not defined outside the node range; extrapolation is rejected |
 | Notes in an off-stage drawer and an optional presenter window | Fullscreen targets the stage element only, so notes can't reach the projector |
 | No React Three Fiber | No concept here benefits from 3D; it would add weight and an idle render loop |

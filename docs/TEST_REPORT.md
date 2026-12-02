@@ -1,27 +1,25 @@
 # Test Report
 
-Run on 2026-11-10 after the website redesign and the light technology restyle. Windows 11, Node 24.13.0, Chromium (Playwright
+Run on 2026-12-03 after removing the natural cubic spline (the site now compares Lagrange and Newton). Windows 11, Node 24.13.0, Chromium (Playwright
 1.65, headless shell 1254). Every result below comes from running the commands; nothing is
 skipped or marked `.only`/`.skip`.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Lint | `npm run lint` (oxlint) | 0 warnings, 0 errors |
+| Lint | `npm run lint` (oxlint) | 0 errors (3 style warnings in the 3D scene files) |
 | Type-check | `npm run typecheck` (`tsc -b`, TypeScript 7) | pass |
-| Unit + component | `npm test` (Vitest 5, jsdom) | **78 / 78 passed**, 5 files |
-| End-to-end | `npm run test:e2e` (build + Playwright, 3 workers) | **14 / 14 passed** |
+| Unit + component | `npm test` (Vitest 5, jsdom) | **72 / 72 passed**, 5 files |
+| End-to-end | `npm run test:e2e` (build + Playwright, 3 workers) | **16 / 16 passed** |
 | Production build | `npm run build` | pass |
 
-## Numerical core — `src/algorithms/algorithms.test.ts` (25, unchanged)
+## Numerical core — `src/algorithms/algorithms.test.ts` (18)
 
 Validation (sorted copy, duplicate and near-duplicate nodes, non-finite values, too few nodes);
 Lagrange (exact cubic recovery, node reproduction, basis sums to 1 and Kronecker property,
 hand-worked example, extrapolation and degree cap rejected, uneven spacing); Newton (table against
-hand values, nested evaluation, agreement with Lagrange); natural cubic spline (interpolation,
-continuity of S, S′, S″, natural ends, exact straight line, reported system satisfied, two-node
-case); node selection.
+hand values, nested evaluation, agreement with Lagrange); node selection.
 
-## Data, pipeline and evaluation — `src/data/data.test.ts` (26, unchanged)
+## Data, pipeline and evaluation — `src/data/data.test.ts` (26)
 
 Seeded generator; masks; ground-truth isolation (reconstructions unchanged when every truth value is
 replaced by −999; only observed records become nodes); reconstruction pipeline; MAE/RMSE/max error
@@ -51,7 +49,7 @@ produce no and only timeouts; hop durations clamped; mean and jitter skip timeou
 * Dataset table has one row per record and one "Missing" badge per gap; all four rejection reasons;
   CSV import rejects a negative latency with its line number, then updates the table and the
   reconstruction section.
-* Methods: Lagrange, Newton and spline estimates equal `reconstruct()`; changing the missing point
+* Methods: Lagrange and Newton estimates equal `reconstruct()`; changing the missing point
   changes the estimate to the algorithm's value for that point.
 * Reconstruction: every gap drawn and listed with the pipeline's value; Original hides estimates;
   switching to Lagrange shows Lagrange's values.
@@ -68,7 +66,7 @@ produce no and only timeouts; hop durations clamped; mean and jitter skip timeou
 4. Missing data loses measurements on first view and toggles Complete/Incomplete.
 5. Dataset table (48 rows), 4 rejected rows, CSV duplicate rejected with line number, sample CSV flows
    to reconstruction ("2 of 2") and evaluation (holdout); no errors.
-6. Methods: construction finishes with an estimate marker; Newton equals Lagrange; spline; Replay.
+6. Methods: construction finishes with an estimate marker; Newton equals Lagrange; no spline tab; Replay.
 7. Reconstruction animates ("Estimating …") to "9 of 9" with 9 amber markers; Original hides them.
 8. Evaluation cards, best-method badge, bar chart, interpretation.
 9. Chart tooltip on hover.

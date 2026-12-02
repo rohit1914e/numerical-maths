@@ -3,7 +3,7 @@
 **Recovering missing network measurements through numerical interpolation.**
 
 An interactive numerical methods application for reconstructing missing network latency
-measurements using Lagrange interpolation, Newton divided differences and natural cubic splines.
+measurements using Lagrange interpolation and Newton divided differences.
 Built as a Numerical Methods capstone: a responsive website that opens on a live network
 simulation and walks through the whole problem, from why ping records go missing to how
 accurately each method recovers them. Every number on screen comes from the real algorithms.
@@ -21,7 +21,7 @@ accurately each method recovers them. Every number on screen comes from the real
   between the complete and incomplete series and see how gaps distort the statistics.
 - **Dataset and validation** — seeded synthetic data or CSV upload (`timestamp,ping_ms`), a
   record-by-record table, and a preprocessing pipeline that rejects malformed rows with reasons.
-- **Three interpolation methods** — Lagrange, Newton divided differences and natural cubic spline,
+- **Two interpolation methods** — Lagrange and Newton divided differences,
   each with its equation, every intermediate value and an animated construction of the curve at
   any missing point you pick.
 - **Reconstruction** — every gap filled in turn, estimates shown in amber, original versus
@@ -54,8 +54,8 @@ npm run check       # all of the above
 BASE_URL=https://applied-maths.vercel.app npx playwright test
 ```
 
-The suite covers the numerical properties of each method (exact polynomial recovery, spline
-continuity and boundary conditions, Lagrange–Newton agreement), ground-truth isolation, CSV
+The suite covers the numerical properties of each method (exact polynomial recovery,
+Lagrange–Newton agreement), ground-truth isolation, CSV
 validation, the metrics, and end-to-end behaviour of the website at four screen widths. See
 [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the latest results.
 
@@ -63,7 +63,7 @@ validation, the metrics, and end-to-end behaviour of the website at four screen 
 
 ```
 src/
-  algorithms/       Lagrange, Newton, natural cubic spline, node selection, validation
+  algorithms/       Lagrange, Newton, node selection, validation
   simulation/       seeded generator, missing-data masks, probe model, live network engine
   data/             CSV parsing, preprocessing pipeline, dataset factories
   reconstruction/   pipeline that only ever sees the observed dataset

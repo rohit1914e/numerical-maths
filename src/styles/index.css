@@ -232,6 +232,18 @@
 
 /* range sliders */
 input[type='range'] { accent-color: var(--color-red); }
+input[type='range'].story-range { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; cursor: pointer; }
+input[type='range'].story-range:disabled { cursor: not-allowed; }
+input[type='range'].story-range::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, var(--color-red) var(--fill, 0%), var(--color-line) var(--fill, 0%)); }
+input[type='range'].story-range::-moz-range-track { height: 3px; background: var(--color-line); }
+input[type='range'].story-range::-moz-range-progress { height: 3px; background: var(--color-red); }
+input[type='range'].story-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%;
+  background: var(--color-paper); border: 2px solid var(--color-amber); transition: box-shadow 0.2s;
+}
+input[type='range'].story-range:hover::-webkit-slider-thumb,
+input[type='range'].story-range:active::-webkit-slider-thumb { box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-red) 22%, transparent); }
+input[type='range'].story-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--color-paper); border: 2px solid var(--color-amber); }
 
 /* a value that just changed flashes amber, then settles */
 @keyframes tick { from { color: var(--color-amber); } to { color: inherit; } }

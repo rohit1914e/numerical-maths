@@ -6,7 +6,7 @@ import { useElementWidth, useFirstView } from '../../hooks/useViewport'
 import { useDataset } from '../../state/DatasetContext'
 import { chooseFocusGap } from '../../reconstruction/focus'
 import { NODE_COUNT_RANGE } from '../../reconstruction/reconstruct'
-import type { InterpolationMethod, LagrangeResult, NewtonResult, Point, SplineResult } from '../../types/interpolation'
+import type { InterpolationMethod, LagrangeResult, NewtonResult, Point } from '../../types/interpolation'
 import { fmt, fmtSeconds } from '../../utils/format'
 import { segment } from '../../utils/progress'
 import { Section } from '../Section'
@@ -16,7 +16,6 @@ import { BASIS_COLORS, COLORS } from '../../styles/tokens'
 const TABS: { id: InterpolationMethod; label: string; short: string }[] = [
   { id: 'lagrange', label: 'Lagrange', short: 'Lagrange' },
   { id: 'newton', label: 'Newton divided differences', short: 'Newton' },
-  { id: 'spline', label: 'Natural cubic spline', short: 'Spline' },
 ]
 
 const ABOUT: Record<InterpolationMethod, { tex: string[]; text: string }> = {
@@ -27,10 +26,6 @@ const ABOUT: Record<InterpolationMethod, { tex: string[]; text: string }> = {
   newton: {
     tex: ['P(x) = a_0 + a_1(x-x_0) + a_2(x-x_0)(x-x_1) + \\cdots', 'a_k = f[x_0,\\dots,x_k] = \\frac{f[x_1,\\dots,x_k] - f[x_0,\\dots,x_{k-1}]}{x_k - x_0}'],
     text: 'The same polynomial as Lagrange, built one divided difference at a time: each new term bends the curve through one more node without changing the earlier ones. Nested multiplication evaluates it in n steps.',
-  },
-  spline: {
-    tex: ['S_i(x) = a_i + b_i t + c_i t^2 + d_i t^3,\\quad t = x - x_i', 'h_{i-1}M_{i-1} + 2(h_{i-1}+h_i)M_i + h_iM_{i+1} = 6\\Big(\\tfrac{y_{i+1}-y_i}{h_i} - \\tfrac{y_i-y_{i-1}}{h_{i-1}}\\Big)'],
-    text: 'One cubic per interval between measurements, joined so that value, slope and curvature are continuous. The second derivatives Mᵢ come from a tridiagonal system with natural ends M₀ = Mₙ = 0, solved by the Thomas algorithm.',
   },
 }
 
@@ -49,12 +44,11 @@ export function MethodsSection() {
   const construction = useConstruction(`${method}-${target}-${nodeCount}`, 3)
   useFirstView(panel, construction.play)
   const s = construction.s
-  const polynomial = method !== 'spline'
 
   return (
     <Section
       id="methods"
-      title="Three interpolation methods"
+      title="Two interpolation methods"
       intro="Pick a missing record and a method. The curve is constructed step by step from the actual algorithm, with the equation and every intermediate value beside it."
     >
       {!model ? (
@@ -83,15 +77,15 @@ export function MethodsSection() {
                   ))}
                 </select>
               </label>
-              <div className={`flex items-center gap-1.5 ${polynomial ? '' : 'opacity-45'}`}>
+              <div className="flex items-center gap-1.5">
                 <span className="field-label">Nodes</span>
-                <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="Fewer nodes" disabled={!polynomial || nodeCount <= NODE_COUNT_RANGE.min} onClick={() => setNodeCount(nodeCount - 1)}>
+                <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="Fewer nodes" disabled={nodeCount <= NODE_COUNT_RANGE.min} onClick={() => setNodeCount(nodeCount - 1)}>
                   −
                 </button>
                 <span className="num w-6 text-center text-sm" data-testid="node-count">
                   {nodeCount}
                 </span>
-                <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="More nodes" disabled={!polynomial || nodeCount >= NODE_COUNT_RANGE.max} onClick={() => setNodeCount(nodeCount + 1)}>
+                <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="More nodes" disabled={nodeCount >= NODE_COUNT_RANGE.max} onClick={() => setNodeCount(nodeCount + 1)}>
                   +
                 </button>
               </div>
@@ -114,7 +108,6 @@ export function MethodsSection() {
                 <p className="mb-2 text-sm font-semibold">Calculation at t = {fmtSeconds(model.time)} s</p>
                 {method === 'lagrange' && <LagrangeWork r={model.lagrange} s={s} />}
                 {method === 'newton' && <NewtonWork r={model.newton} s={s} />}
-                {method === 'spline' && <SplineWork r={model.spline} s={s} />}
               </div>
             </div>
 
@@ -127,7 +120,6 @@ export function MethodsSection() {
               <div className="mt-3">
                 {method === 'lagrange' && <BasisPanel model={model} s={s} />}
                 {method === 'newton' && <DividedDifferences r={model.newton} s={s} />}
-                {method === 'spline' && <SecondDerivatives model={model} s={s} />}
               </div>
               <Estimate model={model} method={method} visible={s >= 0.92} />
             </div>
@@ -139,8 +131,8 @@ export function MethodsSection() {
 }
 
 function Estimate({ model, method, visible }: { model: MethodsModel; method: InterpolationMethod; visible: boolean }) {
-  const value = method === 'lagrange' ? model.lagrange.value : method === 'newton' ? model.newton.value : model.spline.value
-  const other = method === 'spline' ? model.lagrange.value : model.spline.value
+  const value = method === 'lagrange' ? model.lagrange.value : model.newton.value
+  const agree = Math.abs(model.lagrange.value - model.newton.value) < 1e-9
   return (
     <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border border-estimate/40 bg-estimate-soft px-4 py-3" style={{ visibility: visible ? 'visible' : 'hidden' }} data-testid="method-estimate">
       <div>
@@ -150,9 +142,9 @@ function Estimate({ model, method, visible }: { model: MethodsModel; method: Int
         </p>
       </div>
       <p className="max-w-xs text-xs text-muted">
-        {method === 'spline'
-          ? `The local cubic polynomial (Lagrange and Newton) gives ${fmt(other, 2)} ms.`
-          : `Lagrange and Newton agree${Math.abs(model.lagrange.value - model.newton.value) < 1e-9 ? ' to within 10⁻⁹ ms' : ''}; the spline gives ${fmt(other, 2)} ms.`}
+        {agree
+          ? 'Lagrange and Newton build the same polynomial, so they agree to within 10⁻⁹ ms.'
+          : `${method === 'lagrange' ? 'Newton' : 'Lagrange'} gives ${fmt(method === 'lagrange' ? model.newton.value : model.lagrange.value, 2)} ms.`}
       </p>
     </div>
   )
@@ -173,7 +165,7 @@ function ZoomPlot({ model, method, s, onPick }: { model: MethodsModel; method: I
   if (method === 'lagrange') {
     curves.push({ key: 'P', d: path(model.polyCurve), reveal: segment(s, 0.55, 0.9), colour: COLORS.estimate })
     estimate = model.lagrange.value
-  } else if (method === 'newton') {
+  } else {
     const q = segment(s, 0.05, 0.75) * (model.partials.length - 1)
     const k = Math.min(model.partials.length - 2, Math.floor(q))
     const f = q - k
@@ -181,10 +173,6 @@ function ZoomPlot({ model, method, s, onPick }: { model: MethodsModel; method: I
     const b = model.partials[Math.min(model.partials.length - 1, k + 1)]
     curves.push({ key: 'N', d: path(a.map((p, i) => ({ x: p.x, y: p.y + (b[i].y - p.y) * f }))), reveal: 1, colour: COLORS.estimate })
     estimate = model.newton.value
-  } else {
-    const n = model.segments.length
-    model.segments.forEach((sg, j) => curves.push({ key: `S${sg.i}`, d: path(sg.points), reveal: segment(s, (j / n) * 0.8, ((j + 1) / n) * 0.8), colour: j % 2 ? COLORS.estimate : COLORS.estimateInk }))
-    estimate = model.spline.value
   }
 
   return (
@@ -216,8 +204,8 @@ function ZoomPlot({ model, method, s, onPick }: { model: MethodsModel; method: I
               key={mm.index}
               cx={x(mm.timestamp)}
               cy={y(mm.observedPingMs!)}
-              r={nodeSet.has(mm.timestamp) && method !== 'spline' ? 7 : 4.5}
-              fill={nodeSet.has(mm.timestamp) && method !== 'spline' ? COLORS.surface : COLORS.actual}
+              r={nodeSet.has(mm.timestamp) ? 7 : 4.5}
+              fill={nodeSet.has(mm.timestamp) ? COLORS.surface : COLORS.actual}
               stroke={COLORS.actual}
               strokeWidth={2.5}
             />
@@ -285,27 +273,6 @@ function NewtonWork({ r, s }: { r: NewtonResult; s: number }) {
           </li>
         ))}
       </ol>
-    </div>
-  )
-}
-
-function SplineWork({ r, s }: { r: SplineResult; s: number }) {
-  const sp = r.spline
-  const seg = r.segment
-  return (
-    <div>
-      <p className="text-sm text-muted">
-        {sp.nodes.length} measured points give {sp.system.diagonal.length} equations for the interior second derivatives.
-      </p>
-      <div style={{ visibility: s >= 0.6 ? 'visible' : 'hidden' }}>
-        <p className="mt-2 text-sm">
-          t = {fmtSeconds(r.x)} s lies in [{fmtSeconds(seg.x0)}, {fmtSeconds(seg.x1)}], so t − x<sub>i</sub> = {fmt(r.t, 3)} and
-        </p>
-        <Tex tex={`a = ${n4(seg.a)},\\ b = ${n4(seg.b)},\\ c = \\tfrac{M_{${r.segmentIndex}}}{2} = ${n4(seg.c)},\\ d = \\tfrac{M_{${r.segmentIndex + 1}} - M_{${r.segmentIndex}}}{6h} = ${n4(seg.d)}`} display />
-      </div>
-      <div style={{ visibility: s >= 0.92 ? 'visible' : 'hidden' }}>
-        <Tex tex={`S(${fmtSeconds(r.x)}) = ${r.terms.map((t, i) => signed(t, i === 0)).join(' ')} = \\mathbf{${n4(r.value)}}`} display />
-      </div>
     </div>
   )
 }
@@ -379,38 +346,6 @@ function DividedDifferences({ r, s }: { r: NewtonResult; s: number }) {
           ))}
         </tbody>
       </table>
-    </div>
-  )
-}
-
-function SecondDerivatives({ model, s }: { model: MethodsModel; s: number }) {
-  const [box, width] = useElementWidth<HTMLDivElement>(600)
-  const H = 150
-  const x = linearScale([model.lo, model.hi], [44, width - 12])
-  const sp = model.spline.spline
-  const knots = sp.nodes.map((nd, i) => ({ x: nd.x, m: sp.secondDerivatives[i], i })).filter((k) => k.x >= model.lo - 1e-9 && k.x <= model.hi + 1e-9)
-  const mMax = Math.max(1e-9, ...knots.map((k) => Math.abs(k.m)))
-  const mid = H / 2
-  const scale = (H / 2 - 22) / mMax
-  const reveal = segment(s, 0.1, 0.6)
-  return (
-    <div ref={box} className="w-full">
-      <svg width={width} height={H} className="block overflow-visible" role="img" aria-label="Second derivatives of the spline at the knots in view">
-        <line x1={44} x2={width - 12} y1={mid} y2={mid} stroke={COLORS.axis} />
-        <text x={36} y={mid} dy="0.35em" textAnchor="end" fontSize={11} fill={COLORS.muted}>
-          0
-        </text>
-        {knots.map((k) => (
-          <g key={k.i}>
-            <line x1={x(k.x)} x2={x(k.x)} y1={mid} y2={mid - k.m * scale * reveal} stroke={COLORS.accent} strokeWidth={2.5} />
-            <circle cx={x(k.x)} cy={mid - k.m * scale * reveal} r={3.5} fill={COLORS.accent} />
-            <text x={x(k.x)} y={mid - k.m * scale * reveal + (k.m >= 0 ? -8 : 16)} textAnchor="middle" fontSize={11} fill={COLORS.muted} className="num" opacity={reveal}>
-              {fmt(k.m, 2)}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <p className="text-xs text-muted">Second derivatives Mᵢ = S″(xᵢ) at the knots in view, solved from the tridiagonal system.</p>
     </div>
   )
 }

@@ -32,25 +32,13 @@ weight of each measurement directly.
 
 **What is Runge's phenomenon and how do you handle it?**
 High-degree polynomials through equally spaced nodes oscillate near the interval ends. We use a
-local window (default 4 nodes, cubic) and cap at 10 nodes. The spline avoids it by being
-piecewise cubic.
+local window (default 4 nodes, cubic) and cap at 10 nodes.
 
 **State the interpolation error formula.**
 f(x) − P(x) = f⁽ⁿ⁺¹⁾(ξ)/(n+1)! · Π(x − xᵢ) for some ξ in the node interval.
 
-**What does "natural" mean in natural cubic spline?**
-The second derivative is zero at both end nodes: M₀ = Mₙ = 0.
-
-**How many conditions determine a cubic spline?**
-n intervals × 4 coefficients = 4n unknowns. Interpolation gives 2n, continuity of S′ and S″ at
-n−1 interior knots gives 2(n−1), and the two natural boundary conditions complete 4n.
-
-**How do you solve for the spline?**
-The second-derivative system is tridiagonal and strictly diagonally dominant, so the Thomas
-algorithm solves it in O(n) without pivoting.
-
 **Do your methods support uneven spacing?**
-Yes. Lagrange and Newton use actual x differences; the spline uses hᵢ = xᵢ₊₁ − xᵢ. The dataset section can
+Yes. Lagrange and Newton use the actual x differences. The dataset section can
 generate irregular probe times.
 
 **How do you avoid division by zero?**
@@ -84,7 +72,7 @@ No. Masking measures typical error on comparable data. A value hidden by a timeo
 a spike that no interpolant can recover.
 
 **Which method was best?**
-On the default dataset Lagrange/Newton (RMSE 0.956 ms) and the spline (0.962 ms) are almost equal.
+On the default dataset Lagrange and Newton tie (RMSE 0.956 ms), because they are the same polynomial.
 It depends on the data; the app computes it live, which is the honest answer.
 
 **Why are consecutive gaps harder?**
@@ -110,8 +98,7 @@ production build. See TEST_REPORT.md.
 
 **Are the animations just illustrations, or real calculations?**
 Real. Each frame is drawn from the algorithms' output: the basis curves are the actual Lᵢ(x), the
-Newton curve grows through the actual partial polynomials Pₖ, the spline segments use the solved
-coefficients, and the running MAE/RMSE are recomputed from the pairs revealed so far. Tests compare
+Newton curve grows through the actual partial polynomials Pₖ, and the running MAE/RMSE are recomputed from the pairs revealed so far. Tests compare
 the numbers on screen with the algorithm functions.
 
 **Why a website rather than slides?**

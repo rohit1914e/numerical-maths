@@ -4,21 +4,19 @@ export interface Point {
   readonly y: number
 }
 
-export type InterpolationMethod = 'lagrange' | 'newton' | 'spline'
+export type InterpolationMethod = 'lagrange' | 'newton'
 
 export const METHOD_LABELS: Record<InterpolationMethod, string> = {
   lagrange: 'Lagrange',
   newton: 'Newton divided differences',
-  spline: 'Natural cubic spline',
 }
 
 export const METHOD_SHORT_LABELS: Record<InterpolationMethod, string> = {
   lagrange: 'Lagrange',
   newton: 'Newton',
-  spline: 'Cubic spline',
 }
 
-export const METHODS: readonly InterpolationMethod[] = ['lagrange', 'newton', 'spline']
+export const METHODS: readonly InterpolationMethod[] = ['lagrange', 'newton']
 
 // ---------- Lagrange ----------
 
@@ -76,50 +74,4 @@ export interface NewtonResult {
   readonly nested: readonly NestedStep[]
 }
 
-// ---------- Natural cubic spline ----------
-
-/** S_i(x) = a + b·t + c·t² + d·t³ with t = x − x0, valid on [x0, x1]. */
-export interface SplineSegment {
-  readonly x0: number
-  readonly x1: number
-  readonly a: number
-  readonly b: number
-  readonly c: number
-  readonly d: number
-}
-
-/** Tridiagonal system for interior second derivatives M_1 … M_{n−2}. */
-export interface TridiagonalSystem {
-  readonly lower: readonly number[]
-  readonly diagonal: readonly number[]
-  readonly upper: readonly number[]
-  readonly rhs: readonly number[]
-}
-
-export interface NaturalCubicSpline {
-  readonly nodes: readonly Point[]
-  readonly h: readonly number[]
-  readonly system: TridiagonalSystem
-  /** M_i = S″(x_i); M_0 = M_n = 0 (natural boundary) */
-  readonly secondDerivatives: readonly number[]
-  readonly segments: readonly SplineSegment[]
-  evaluate(x: number): number
-  derivative(x: number, order: 1 | 2): number
-  segmentIndexFor(x: number): number
-}
-
-export interface SplineResult {
-  readonly method: 'spline'
-  readonly x: number
-  readonly value: number
-  readonly nodes: readonly Point[]
-  readonly spline: NaturalCubicSpline
-  readonly segmentIndex: number
-  readonly segment: SplineSegment
-  /** local coordinate x − x_i */
-  readonly t: number
-  /** the four terms a, b·t, c·t², d·t³ */
-  readonly terms: readonly [number, number, number, number]
-}
-
-export type MethodResult = LagrangeResult | NewtonResult | SplineResult
+export type MethodResult = LagrangeResult | NewtonResult

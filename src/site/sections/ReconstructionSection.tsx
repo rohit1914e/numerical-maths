@@ -31,7 +31,6 @@ export function ReconstructionSection() {
   const landed = Math.min(n, k + (current && f > 0.7 ? 1 : 0))
   const done = outcomes.slice(0, landed)
   const succeeded = outcomes.filter((o) => o.ok).length
-  const polynomial = method !== 'spline'
 
   const data: PlotMeasurement[] = useMemo(() => {
     const rows = view === 'original' ? bundle.observed.measurements : mergeReconstructions(bundle.observed, new Map(done.map((o) => [o.index, o])))
@@ -55,13 +54,13 @@ export function ReconstructionSection() {
             </button>
           ))}
         </div>
-        <div className={`flex items-center gap-1.5 ${polynomial ? '' : 'opacity-45'}`}>
+        <div className="flex items-center gap-1.5">
           <span className="field-label">Nodes</span>
-          <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="Fewer nodes" disabled={!polynomial || nodeCount <= NODE_COUNT_RANGE.min} onClick={() => setNodeCount(nodeCount - 1)}>
+          <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="Fewer nodes" disabled={nodeCount <= NODE_COUNT_RANGE.min} onClick={() => setNodeCount(nodeCount - 1)}>
             −
           </button>
           <span className="num w-6 text-center text-sm">{nodeCount}</span>
-          <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="More nodes" disabled={!polynomial || nodeCount >= NODE_COUNT_RANGE.max} onClick={() => setNodeCount(nodeCount + 1)}>
+          <button type="button" className="btn btn-secondary btn-sm !px-2.5" aria-label="More nodes" disabled={nodeCount >= NODE_COUNT_RANGE.max} onClick={() => setNodeCount(nodeCount + 1)}>
             +
           </button>
         </div>
@@ -111,7 +110,7 @@ export function ReconstructionSection() {
           height={340}
           curve={animating && current?.ok ? curves[k] : undefined}
           curveReveal={segment(f, 0, 0.65)}
-          nodes={animating && current?.ok && polynomial ? current.nodes : undefined}
+          nodes={animating && current?.ok ? current.nodes : undefined}
           scanX={animating && current ? current.timestamp : null}
           selectedIndex={inspected?.index ?? null}
           onSelectMissing={(i) => setInspect(i)}
@@ -144,7 +143,7 @@ export function ReconstructionSection() {
                       <>
                         <td className="num py-1.5 text-right text-estimate-ink">{fmt(o.value, 2)} ms</td>
                         <td className="num py-1.5 text-right text-muted">
-                          {o.method === 'spline' ? `all ${o.nodes.length}` : `${fmtSeconds(o.nodes[0].x)}–${fmtSeconds(o.nodes[o.nodes.length - 1].x)} s`}
+                          {`${fmtSeconds(o.nodes[0].x)}–${fmtSeconds(o.nodes[o.nodes.length - 1].x)} s`}
                         </td>
                       </>
                     ) : (

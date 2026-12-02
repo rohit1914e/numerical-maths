@@ -38,14 +38,14 @@ measures how accurate the reconstruction is when the true value is known.
 | Network simulation | Topology, packets, live RTT/average/jitter/timeouts, live chart, pause/resume/reset, speed, loss rate |
 | Missing data | Series with measurements removed, complete/incomplete toggle, why it matters |
 | Dataset | Table with status, CSV upload, validation and preprocessing results, rejected rows |
-| Methods | Lagrange, Newton, spline panels: equation, explanation, calculations, graph, animated construction, estimate |
+| Methods | Lagrange and Newton panels: equation, explanation, calculations, graph, animated construction, estimate |
 | Reconstruction | Animated estimation of every gap, original vs reconstructed, steps per estimate |
 | Evaluation | MAE, RMSE, max error per method, best highlighted, charts, explanations |
 | Conclusion | Summary, findings, limitations, technologies, credits |
 
 ## 4. Functional requirements
 
-1. **Algorithms** — Lagrange, Newton divided differences, natural cubic spline, implemented
+1. **Algorithms** — Lagrange and Newton divided differences, implemented
    from scratch with visible intermediate values. No hard-coded answers.
 2. **Validation** — reject duplicate or non-finite nodes, too few nodes, extrapolation, and
    polynomial degrees above the documented cap.

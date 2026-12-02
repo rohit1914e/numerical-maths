@@ -15,8 +15,6 @@ export function ConclusionSection() {
   const filled = outcomes.filter((o) => o.ok).length
   const best = experiment?.tiedBest.map((m) => METHOD_SHORT_LABELS[m]).join(' and ')
   const bestMetrics = experiment?.results.find((r) => r.method === experiment.bestByRmse)?.metrics
-  const spline = experiment?.results.find((r) => r.method === 'spline')?.metrics
-  const lagrange = experiment?.results.find((r) => r.method === 'lagrange')?.metrics
   const bestRows = experiment?.results.find((r) => r.method === experiment.bestByRmse)
   const worstRow = bestRows?.rows.reduce<(typeof bestRows.rows)[number] | null>((w, r) => (r.absError !== null && (!w || r.absError > (w.absError ?? 0)) ? r : w), null)
   const worst = bestRows && worstRow ? { method: bestRows.method, error: worstRow.absError!, t: worstRow.timestamp } : null
@@ -31,7 +29,7 @@ export function ConclusionSection() {
         <div className="card p-5" data-reveal>
           <h3 className="font-semibold">Summary</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            {bundle.source.type === 'synthetic' ? 'A seeded synthetic' : 'The imported'} latency series with {bundle.missingIndices.length} missing records was validated, then every interior gap was estimated with Lagrange, Newton divided differences and a natural cubic spline. {filled} of {outcomes.length} gaps are currently filled with {METHOD_SHORT_LABELS[method]}.
+            {bundle.source.type === 'synthetic' ? 'A seeded synthetic' : 'The imported'} latency series with {bundle.missingIndices.length} missing records was validated, then every interior gap was estimated with Lagrange interpolation and Newton divided differences. {filled} of {outcomes.length} gaps are currently filled with {METHOD_SHORT_LABELS[method]}.
           </p>
         </div>
         <div className="card p-5" data-reveal data-testid="key-findings">
@@ -42,7 +40,6 @@ export function ConclusionSection() {
                 Lowest RMSE: {best}, {fmt(bestMetrics.rmse, 3)} ms.
               </li>
             )}
-            {spline && lagrange && <li>Spline RMSE {fmt(spline.rmse, 3)} ms against {fmt(lagrange.rmse, 3)} ms for the local cubic polynomial.</li>}
             <li>Lagrange and Newton give identical estimates: the same polynomial in two forms.</li>
             {worst && (
               <li>

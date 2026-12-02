@@ -21,7 +21,7 @@ the browser from the static build, so the presentation works offline.
 │               (probe model + live engine) · random                         │
 │ data/         csv · preparation pipeline · bundle factories                │
 │ reconstruction/ reconstruct (ObservedDataset only) · focus                 │
-│ algorithms/   lagrange · newton · cubicSpline · nodeSelection · shared     │
+│ algorithms/   lagrange · newton · nodeSelection · shared                   │
 │ evaluation/   metrics · comparison (artificial-masking experiment)         │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -78,7 +78,7 @@ unmeasured chart cannot widen a mobile layout.
 * The live network runs a `requestAnimationFrame` loop only while its panel is visible and not
   paused; the engine decides every RTT and timeout, the component only moves SVG dots.
 * Constructions (series build-up, measurements fading out, Lagrange basis curves, Newton partial
-  polynomials morphing, spline segments, the reconstruction sweep, bar growth) are a 0 → 1 progress
+  polynomials morphing, the reconstruction sweep, bar growth) are a 0 → 1 progress
   tweened by GSAP (`useConstruction`) and started the first time their section is seen. The chart
   draws whatever the progress says, from the algorithms' real output.
 * `prefers-reduced-motion`: reveals are skipped, simulations start paused and every construction

@@ -25,7 +25,7 @@ const DatasetContext = createContext<DatasetContextValue | null>(null)
 
 export function DatasetProvider({ children, initial }: { children: ReactNode; initial?: DatasetBundle }) {
   const [bundle, setBundleState] = useState<DatasetBundle>(() => initial ?? createSyntheticBundle())
-  const [method, setMethod] = useState<InterpolationMethod>('spline')
+  const [method, setMethod] = useState<InterpolationMethod>('lagrange')
   const [nodeCount, setNodeCount] = useState(DEFAULT_NODE_COUNT)
   const [holdout, setHoldout] = useState(DEFAULT_HOLDOUT)
 

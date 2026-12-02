@@ -4,7 +4,7 @@ import { useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { COLORS } from '../styles/tokens'
-import { damp, gpuTier } from './gpu'
+import { damp, gpuTier, smooth } from './gpu'
 
 /**
  * Photographic Earth (shader shared with the ENERGEX project) carrying a latency network.
@@ -75,7 +75,7 @@ void main(){
 }`
 
 const ATMOS_FS = /* glsl */ `
-uniform vec3 uSun; varying vec3 vN; varying vec3 vW;
+uniform vec3 uSun; uniform float uFade; varying vec3 vN; varying vec3 vW;
 void main(){
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vW);
@@ -85,7 +85,7 @@ void main(){
   float sun = smoothstep(-0.45, 0.35, ndl);
   float twilight = 1.0 - smoothstep(0.0, 0.5, abs(ndl));
   vec3 col = mix(vec3(0.28, 0.52, 1.0), vec3(1.0, 0.5, 0.2), twilight * 0.85);
-  gl_FragColor = vec4(col * halo * (0.05 + sun) * 1.15, halo * (0.05 + sun));
+  gl_FragColor = vec4(col * halo * (0.05 + sun) * 1.15, halo * (0.05 + sun)) * uFade;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -115,13 +115,23 @@ const LINKS: [number, number][] = [
 ]
 const PACKETS_PER_LINK = 3
 
+/** Where the camera dives in: Chennai, the probing client. */
+const CHENNAI = ll(SITES[0][0], SITES[0][1], 1)
+/** Hero scroll phases: push in, then dive to Chennai. */
+export const PUSH_END = 0.36
+export const DIVE_START = 0.36
+export const DIVE_END = 0.86
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+
 /** Deterministic pseudo random in [0,1) so the star field is identical on every render. */
 const rnd = (i: number, salt: number): number => {
   const v = Math.sin((i + 1) * 12.9898 + salt * 78.233) * 43758.5453
   return v - Math.floor(v)
 }
 
-export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; after: MutableRefObject<number> }) {
+export function NetworkGlobe({ progress, active }: { progress: MutableRefObject<number>; active: MutableRefObject<boolean> }) {
+  const root = useRef<THREE.Group>(null)
+  const network = useRef<THREE.Group>(null)
   const spin = useRef<THREE.Group>(null)
   const rig = useRef<THREE.Group>(null)
   const ok = useRef<THREE.InstancedMesh>(null)
@@ -143,7 +153,7 @@ export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; 
   }, [day, night, pack, gl])
 
   const uniforms = useMemo(() => ({ uDay: { value: day }, uNight: { value: night }, uPack: { value: pack }, uSun: { value: SUN_DIR }, uCloudShift: { value: 0 } }), [day, night, pack])
-  const atmosUniforms = useMemo(() => ({ uSun: { value: SUN_DIR } }), [])
+  const atmosUniforms = useMemo(() => ({ uSun: { value: SUN_DIR }, uFade: { value: 1 } }), [])
 
   const { arcs, curves } = useMemo(() => {
     const cs = LINKS.map(([i, j]) => {
@@ -190,39 +200,82 @@ export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; 
     [arcs, stars],
   )
 
-  const sm = useRef({ hero: 0, after: 0 })
+  const sm = useRef(0)
   const free = useRef(-2.35)
-  const pos = useMemo(() => new THREE.Vector3(), [])
-  const look = useMemo(() => new THREE.Vector3(), [])
+  const owned = useRef(false)
+  const tmp = useMemo(() => ({ w: new THREE.Vector3(), c: new THREE.Vector3(), pos: new THREE.Vector3(), look: new THREE.Vector3(), want: new THREE.Vector3(0.35, 0.3, 1).normalize() }), [])
 
   useFrame((state, dt) => {
+    const on = active.current
+    if (root.current) root.current.visible = on
+    if (!on) {
+      owned.current = false
+      return
+    }
     const move = reduced ? 0 : 1
     const t = state.clock.elapsedTime
-    const k = reduced ? 1 : damp(4, dt)
-    sm.current.hero += (hero.current - sm.current.hero) * k
-    sm.current.after += (after.current - sm.current.after) * k
-    const p = sm.current.hero
-    const a = sm.current.after
-    free.current += dt * 0.035 * move
+    sm.current += (progress.current - sm.current) * (reduced ? 1 : damp(4, dt))
+    const p = Math.min(1, sm.current / PUSH_END)
+    const dive = smooth(DIVE_START, DIVE_END, sm.current)
+    free.current += dt * 0.035 * move * (1 - dive)
     uniforms.uCloudShift.value = (t * 0.0016 * move) % 1
-    if (spin.current) spin.current.rotation.y = free.current + p * 0.9
 
-    // start wide with the planet to the right, push in while the hero scrolls, then settle right for the chapters
+    // cinematic camera: wide with the planet to the right, pushes in, then dives to Chennai
     const wide = state.size.width > 900
-    const px = state.pointer.x * move
-    const py = state.pointer.y * move
+    const px = state.pointer.x * move * (1 - dive)
+    const py = state.pointer.y * move * (1 - dive)
     if (rig.current) {
-      const tx = wide ? 0.95 - p * 0.95 + a * 1.05 : 0
-      const ty = (wide ? -0.05 : -0.55) - p * 0.2 + a * (wide ? 0.25 : 0.55)
-      rig.current.position.x += (tx + px * 0.05 - rig.current.position.x) * damp(3, dt)
-      rig.current.position.y += (ty + py * 0.04 - rig.current.position.y) * damp(3, dt)
-      rig.current.rotation.y += (p * 0.6 - rig.current.rotation.y) * damp(3, dt)
+      rig.current.position.x += ((wide ? 0.95 - p * 0.95 : 0) + px * 0.05 - rig.current.position.x) * damp(3, dt)
+      rig.current.position.y += ((wide ? -0.05 : -0.55) - p * 0.25 + py * 0.04 - rig.current.position.y) * damp(3, dt)
+      rig.current.rotation.y += (p * 1.15 - rig.current.rotation.y) * damp(3, dt)
     }
-    const z = (wide ? 3.15 : 4.4) - p * 1.05 + a * 1.25
-    pos.set(0, p * 0.35, z)
-    look.set(rig.current ? rig.current.position.x * 0.55 : 0, 0, 0)
-    camera.position.lerp(pos, reduced ? 1 : damp(3, dt))
-    camera.lookAt(look)
+    // during the dive the planet turns until Chennai faces the camera, in daylight
+    let spinY = free.current
+    if (dive > 0 && spin.current && rig.current) {
+      let best = 0
+      let bestDot = -2
+      for (let k = 0; k < 48; k++) {
+        const th = (k / 48) * Math.PI * 2
+        spin.current.rotation.y = th
+        spin.current.updateMatrixWorld(true)
+        const dd = spin.current.localToWorld(tmp.w.copy(CHENNAI)).sub(rig.current.getWorldPosition(tmp.c)).normalize().dot(tmp.want)
+        if (dd > bestDot) {
+          bestDot = dd
+          best = th
+        }
+      }
+      spinY = free.current + wrap(best - free.current) * smooth(0, 0.45, dive)
+    }
+    if (spin.current) spin.current.rotation.y = spinY
+    if (network.current) network.current.visible = dive < 0.6
+
+    const z = (wide ? 3.15 : 4.4) - p * 1.15
+    tmp.pos.set(0, p * 0.5, z)
+    tmp.look.set(rig.current ? rig.current.position.x * 0.55 : 0, 0, 0)
+    let alt = 9
+    if (dive > 0 && spin.current && rig.current) {
+      spin.current.updateMatrixWorld(true)
+      const centre = rig.current.getWorldPosition(tmp.c)
+      const W = spin.current.localToWorld(tmp.w.copy(CHENNAI))
+      const n = W.clone().sub(centre).normalize()
+      const d2 = smooth(0.12, 1, dive)
+      alt = 1.25 * Math.pow(0.07 / 1.25, d2)
+      const w = smooth(0, 0.35, dive)
+      tmp.pos.lerp(W.clone().addScaledVector(n, alt), w)
+      tmp.look.lerp(W, w)
+    }
+    const rate = reduced ? 1 : damp(3 + dive * 5, dt)
+    camera.position.lerp(tmp.pos, owned.current ? rate : 1)
+    owned.current = true
+    camera.lookAt(tmp.look)
+    const near = dive > 0 ? Math.max(0.002, alt * 0.2) : 0.1
+    const cam = camera as THREE.PerspectiveCamera
+    if (Math.abs(cam.near - near) / near > 0.05 || cam.far !== 100) {
+      cam.near = near
+      cam.far = 100
+      cam.updateProjectionMatrix()
+    }
+    atmosUniforms.uFade.value = smooth(0.04, 0.22, alt)
 
     const draw = (mesh: THREE.InstancedMesh | null, list: typeof packets, isLost: boolean) => {
       if (!mesh) return
@@ -244,7 +297,7 @@ export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; 
 
   const seg = tier === 'high' ? 160 : 96
   return (
-    <group>
+    <group ref={root}>
       <points geometry={stars}>
         <pointsMaterial color={COLORS.ink} size={0.05} sizeAttenuation transparent opacity={0.55} depthWrite={false} />
       </points>
@@ -255,6 +308,7 @@ export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; 
               <sphereGeometry args={[1, seg, seg / 2]} />
               <shaderMaterial vertexShader={EARTH_VS} fragmentShader={EARTH_FS} uniforms={uniforms} />
             </mesh>
+            <group ref={network}>
             {SITES.map(([la, lo], i) => (
               <mesh key={i} position={ll(la, lo, 1.006)}>
                 <sphereGeometry args={[i === 0 ? 0.014 : 0.009, 12, 12]} />
@@ -272,6 +326,7 @@ export function NetworkGlobe({ hero, after }: { hero: MutableRefObject<number>; 
               <sphereGeometry args={[1, 8, 8]} />
               <meshBasicMaterial color={COLORS.missing} toneMapped={false} />
             </instancedMesh>
+            </group>
           </group>
         </group>
         <mesh scale={1.17}>

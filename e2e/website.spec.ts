@@ -26,7 +26,8 @@ const counter = async (page: Page) => Number((await page.getByTestId('probe-coun
 // @webgl: renders the globe with software WebGL, which saturates the CPU; playwright.config.ts runs it after everything else
 test('landing: title, 3D network globe, chapter rail, and the way into the dashboard @webgl', async ({ page }) => {
   const errors = trackErrors(page)
-  await page.goto('/')
+  // the 2 MB of Earth textures stream in after the page is usable, so don't wait for the window load event
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { level: 1, name: 'Network Latency Predictor' })).toBeVisible()
   await expect(page.getByTestId('globe-stage')).toBeAttached()
   await expect(page.getByTestId('scene')).toHaveAttribute('data-webgl', /true|false/)
@@ -145,8 +146,7 @@ test('methods: switching methods rebuilds the curve with the real estimate', asy
   await expect(s.getByTestId('divided-differences')).toBeVisible()
   await expect(s.getByTestId('estimate-marker')).toBeVisible({ timeout: 6000 })
   expect(await s.getByTestId('method-estimate').locator('p').nth(1).textContent()).toBe(lagrange)
-  await s.getByRole('tab', { name: 'Natural cubic spline' }).click()
-  await expect(s.getByTestId('estimate-marker')).toBeVisible({ timeout: 6000 })
+  await expect(s.getByRole('tab', { name: /spline/i })).toHaveCount(0)
   await s.getByRole('button', { name: 'Replay construction' }).click()
   await expect(s.getByText('Constructing…')).toBeVisible()
 })
@@ -160,9 +160,9 @@ test('reconstruction animates every gap into an amber estimate', async ({ page }
   await expect(s.locator('[data-testid^="reconstructed-"]')).toHaveCount(0)
 })
 
-test('evaluation compares all three methods and highlights the best; the report summarises it', async ({ page }) => {
+test('evaluation compares both methods and highlights the best; the report summarises it', async ({ page }) => {
   await page.goto('/evaluation')
-  for (const m of ['lagrange', 'newton', 'spline']) await expect(page.getByTestId(`metrics-${m}`)).toContainText('RMSE')
+  for (const m of ['lagrange', 'newton']) await expect(page.getByTestId(`metrics-${m}`)).toContainText('RMSE')
   await expect(page.getByText('Lowest RMSE').first()).toBeVisible()
   await expect(page.getByTestId('comparison-bars')).toBeVisible()
   await expect(page.getByTestId('interpretation')).toContainText('does not validate')

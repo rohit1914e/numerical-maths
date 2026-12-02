@@ -56,7 +56,7 @@ function Results({ experiment, synthetic }: { experiment: AccuracyExperiment; sy
   const bars = useRef<HTMLDivElement>(null)
   const grow = useConstruction('bars', 1.2)
   useFirstView(bars, grow.play)
-  const [shown, setShown] = useState<InterpolationMethod>(experiment.bestByRmse ?? 'spline')
+  const [shown, setShown] = useState<InterpolationMethod>(experiment.bestByRmse ?? 'lagrange')
   const result = experiment.results.find((r) => r.method === shown)!
   const bestNames = experiment.tiedBest.map((m) => METHOD_SHORT_LABELS[m]).join(' and ')
   const bestMetrics = experiment.results.find((r) => r.method === experiment.bestByRmse)?.metrics

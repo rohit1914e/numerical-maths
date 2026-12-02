@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lagrangeInterpolate, lagrangePolynomial } from './lagrange/lagrange'
 import { dividedDifferenceTable, newtonInterpolate, newtonPolynomial } from './newton/newton'
-import { buildNaturalCubicSpline, splineInterpolate } from './cubicSpline/naturalCubicSpline'
 import { selectNodesAround } from './nodeSelection'
 import { InterpolationError, MAX_POLYNOMIAL_NODES, validateNodes } from './shared/validation'
 import type { Point } from '../types/interpolation'
@@ -134,74 +133,6 @@ describe('Newton divided differences', () => {
   it('applies the same validation rules', () => {
     expectError(() => newtonInterpolate([{ x: 1, y: 1 }, { x: 1, y: 2 }], 1), 'DUPLICATE_NODES')
     expectError(() => newtonInterpolate(cubicNodes, 10), 'EXTRAPOLATION')
-  })
-})
-
-describe('natural cubic spline', () => {
-  const nodes = [
-    { x: 0, y: 24 },
-    { x: 1, y: 28 },
-    { x: 2.5, y: 31 },
-    { x: 3, y: 39 },
-    { x: 5, y: 42 },
-    { x: 6.2, y: 44 },
-    { x: 8, y: 48 },
-  ]
-  const spline = buildNaturalCubicSpline(nodes)
-
-  it('interpolates every node', () => {
-    for (const node of nodes) expect(spline.evaluate(node.x)).toBeCloseTo(node.y, 12)
-  })
-
-  it('has continuous first and second derivatives at interior knots', () => {
-    for (let i = 1; i < spline.segments.length; i++) {
-      const left = spline.segments[i - 1]
-      const right = spline.segments[i]
-      const h = left.x1 - left.x0
-      const leftD1 = left.b + 2 * left.c * h + 3 * left.d * h * h
-      const leftD2 = 2 * left.c + 6 * left.d * h
-      const leftValue = left.a + left.b * h + left.c * h * h + left.d * h ** 3
-      expect(leftValue).toBeCloseTo(right.a, 10)
-      expect(leftD1).toBeCloseTo(right.b, 10)
-      expect(leftD2).toBeCloseTo(2 * right.c, 10)
-    }
-  })
-
-  it('satisfies natural boundary conditions S″ = 0 at both ends', () => {
-    expect(spline.secondDerivatives[0]).toBe(0)
-    expect(spline.secondDerivatives.at(-1)).toBe(0)
-    expect(spline.derivative(nodes[0].x, 2)).toBeCloseTo(0, 12)
-    expect(spline.derivative(nodes.at(-1)!.x, 2)).toBeCloseTo(0, 12)
-  })
-
-  it('reproduces a straight line exactly', () => {
-    const line = [0, 1, 3, 4.5, 6].map((x) => ({ x, y: 3 * x + 2 }))
-    const s = buildNaturalCubicSpline(line)
-    expect(s.evaluate(2.2)).toBeCloseTo(8.6, 12)
-    expect(s.secondDerivatives.every((m) => Math.abs(m) < 1e-12)).toBe(true)
-  })
-
-  it('reports the interval, local coordinate and terms used for an estimate', () => {
-    const result = splineInterpolate(nodes, 4)
-    expect(result.segmentIndex).toBe(3)
-    expect(result.t).toBeCloseTo(1, 14)
-    const seg = result.segment
-    expect(result.value).toBeCloseTo(seg.a + seg.b + seg.c + seg.d, 12)
-  })
-
-  it('solves the tridiagonal system it reports', () => {
-    const { system, secondDerivatives: m } = spline
-    system.diagonal.forEach((diag, row) => {
-      const k = row + 1
-      const lhs = (system.lower[row] ?? 0) * m[k - 1] + diag * m[k] + (system.upper[row] ?? 0) * m[k + 1]
-      expect(lhs).toBeCloseTo(system.rhs[row], 10)
-    })
-  })
-
-  it('degenerates to linear interpolation for two nodes and rejects extrapolation', () => {
-    const s = buildNaturalCubicSpline([{ x: 0, y: 10 }, { x: 2, y: 20 }])
-    expect(s.evaluate(0.5)).toBeCloseTo(12.5, 12)
-    expectError(() => splineInterpolate(nodes, -0.1), 'EXTRAPOLATION')
   })
 })
 
